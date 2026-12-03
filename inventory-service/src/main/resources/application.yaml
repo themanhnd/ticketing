@@ -9,6 +9,9 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 3s
+    serviceclient:
+      event:
+        base-url: http://localhost:8081
   docker:
     compose:
       file: ../compose.yaml
@@ -24,8 +27,3 @@ springdoc:
 
 server:
   port: 8082
-
-ticketing:
-  services:
-    event:
-      base-url: http://localhost:8081
