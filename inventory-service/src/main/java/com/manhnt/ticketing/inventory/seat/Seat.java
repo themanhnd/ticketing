@@ -1,6 +1,9 @@
 package com.manhnt.ticketing.inventory.seat;
 
+import com.manhnt.ticketing.inventory.common.BusinessRuleException;
 import jakarta.persistence.*;
+
+import java.util.UUID;
 
 @Entity
 @Table(name = "seats")
@@ -9,7 +12,7 @@ public class Seat {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    private UUID holdId;
     private Long eventId;
     private Long sectionId;
     private int seatRow;
@@ -35,4 +38,13 @@ public class Seat {
     public int getSeatRow() { return seatRow; }
     public int getSeatNumber() { return seatNumber; }
     public SeatStatus getStatus() { return status; }
+    public UUID getHoldId() { return holdId; }
+    // Luật: chỉ ghế đang trống mới giữ được
+    public void hold(UUID holdId) {
+        if (status != SeatStatus.AVAILABLE) {
+            throw new BusinessRuleException("Ghế " + id + " không còn trống");
+        }
+        this.status = SeatStatus.HELD;
+        this.holdId = holdId;
+    }
 }
