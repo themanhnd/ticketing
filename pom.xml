@@ -37,6 +37,7 @@
     <modules>
         <module>event-service</module>
         <module>inventory-service</module>
+        <module>order-service</module>
     </modules>
 
     <properties>
