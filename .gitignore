@@ -13,3 +13,7 @@ Thumbs.db
 # Logs & env
 *.log
 .env
+# Tài liệu cá nhân, không thuộc dự án
+*.docx
+*.xlsx
+*.pdf
