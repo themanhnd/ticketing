@@ -39,12 +39,4 @@ public class Seat {
     public int getSeatNumber() { return seatNumber; }
     public SeatStatus getStatus() { return status; }
     public UUID getHoldId() { return holdId; }
-    // Luật: chỉ ghế đang trống mới giữ được
-    public void hold(UUID holdId) {
-        if (status != SeatStatus.AVAILABLE) {
-            throw new BusinessRuleException("Ghế " + id + " không còn trống");
-        }
-        this.status = SeatStatus.HELD;
-        this.holdId = holdId;
-    }
 }

@@ -26,23 +26,35 @@ public class HoldService {
 
     @Transactional
     public HoldResponse create(CreateHoldRequest request) {
-        // 1. Đọc các ghế khách chọn
+        // 1. Tạo lượt giữ, ghi xuống DB NGAY để khoá ngoại seats.hold_id có cái để trỏ vào
+        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HOLD_TTL));
+
+        // 2. Giữ ghế bằng MỘT câu UPDATE có điều kiện
+        int held = seatRepository.holdIfAvailable(request.eventId(), request.seatIds(), hold.getId());
+
+        // 3. Thiếu ghế nào là có người lấy trước → báo lỗi, transaction huỷ TOÀN BỘ
+        if (held != request.seatIds().size()) {
+            throw explainFailure(request, hold);
+        }
+
+        List<Seat> seats = seatRepository.findAllById(request.seatIds());
+        return HoldResponse.from(hold, seats);
+    }
+
+    // Chỉ chạy khi đã thất bại: tìm lý do cụ thể để báo cho khách
+    private RuntimeException explainFailure(CreateHoldRequest request, Hold hold) {
         List<Seat> seats = seatRepository.findAllById(request.seatIds());
         if (seats.size() != request.seatIds().size()) {
-            throw new ResourceNotFoundException("Có ghế không tồn tại");
+            return new ResourceNotFoundException("Có ghế không tồn tại");
         }
         for (Seat seat : seats) {
             if (!seat.getEventId().equals(request.eventId())) {
-                throw new BusinessRuleException("Ghế " + seat.getId() + " không thuộc sự kiện " + request.eventId());
+                return new BusinessRuleException("Ghế " + seat.getId() + " không thuộc sự kiện " + request.eventId());
+            }
+            if (!hold.getId().equals(seat.getHoldId())) {
+                return new BusinessRuleException("Ghế " + seat.getId() + " không còn trống");
             }
         }
-
-        // 2. Tạo lượt giữ
-        Hold hold = holdRepository.save(new Hold(request.eventId(), HOLD_TTL));
-
-        // 3. Giữ từng ghế. Ghế nào không AVAILABLE thì seat.hold() ném lỗi
-        seats.forEach(seat -> seat.hold(hold.getId()));
-
-        return HoldResponse.from(hold, seats);
+        return new BusinessRuleException("Không giữ được ghế");
     }
 }
