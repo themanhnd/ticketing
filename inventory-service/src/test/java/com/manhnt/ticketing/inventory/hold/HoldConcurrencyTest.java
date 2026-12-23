@@ -52,10 +52,14 @@ class HoldConcurrencyTest {
                 return null;
             }));
         }
+        long t0 = System.nanoTime();
         startSignal.countDown();                       // "Chạy!"
         for (Future<Void> r : results) {
             r.get(30, TimeUnit.SECONDS);               // lỗi lạ trong luồng nào cũng làm test đỏ
         }
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println(">>> 20 luồng xong trong " + ms + " ms, thắng=" + succeeded
+                + ", thua=" + rejected );
         pool.shutdown();
 
         // Assert

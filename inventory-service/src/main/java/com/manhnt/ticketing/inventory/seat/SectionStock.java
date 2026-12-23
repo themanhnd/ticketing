@@ -1,5 +1,6 @@
 package com.manhnt.ticketing.inventory.seat;
 
+import com.manhnt.ticketing.inventory.common.BusinessRuleException;
 import jakarta.persistence.*;
 
 @Entity

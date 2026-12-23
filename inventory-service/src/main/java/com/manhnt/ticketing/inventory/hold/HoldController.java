@@ -20,4 +20,10 @@ public class HoldController {
     public HoldResponse create(@Valid @RequestBody CreateHoldRequest request) {
         return holdService.create(request);
     }
+
+    @PostMapping("/standing")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StandingHoldResponse createStanding(@Valid @RequestBody CreateStandingHoldRequest request) {
+        return holdService.createStanding(request);
+    }
 }
