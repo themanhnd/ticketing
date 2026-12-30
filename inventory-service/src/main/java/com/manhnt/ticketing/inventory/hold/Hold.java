@@ -21,15 +21,22 @@ public class Hold {
     private Instant expiresAt;
     private Instant createdAt;
 
+    private String idempotencyKey;
+
     protected Hold() {
     }
 
     Hold(Long eventId, Duration ttl) {
+        this(eventId, ttl, null);
+    }
+
+    Hold(Long eventId, Duration ttl, String idempotencyKey) {
         this.id = UUID.randomUUID();
         this.eventId = eventId;
         this.status = HoldStatus.ACTIVE;
         this.createdAt = Instant.now();
         this.expiresAt = createdAt.plus(ttl);
+        this.idempotencyKey = idempotencyKey;
     }
 
     public UUID getId() { return id; }

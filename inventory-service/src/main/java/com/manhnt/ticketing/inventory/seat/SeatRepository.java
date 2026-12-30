@@ -29,4 +29,6 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
     @Query(value = "UPDATE seats SET status = 'AVAILABLE', hold_id = NULL WHERE hold_id = :holdId AND status = 'HELD'",
             nativeQuery = true)
     int releaseByHold(@Param("holdId") UUID holdId);
+
+    List<Seat> findByHoldId(UUID holdId);
 }

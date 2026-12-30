@@ -1,6 +1,7 @@
 package com.manhnt.ticketing.inventory.hold;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,4 +25,7 @@ public interface HoldRepository extends JpaRepository<Hold, UUID> {
     @Query(value = "UPDATE holds SET status = 'EXPIRED' WHERE id = :id AND status = 'ACTIVE'",
             nativeQuery = true)
     int markExpired(@Param("id") UUID id);
+
+    // HoldRepository
+    Optional<Hold> findByIdempotencyKey(String idempotencyKey);
 }

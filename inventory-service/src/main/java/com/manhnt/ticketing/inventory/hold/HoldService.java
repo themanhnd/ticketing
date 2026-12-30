@@ -30,8 +30,13 @@ public class HoldService {
 
     @Transactional
     public HoldResponse create(CreateHoldRequest request) {
-        // 1. Tạo lượt giữ, ghi xuống DB NGAY để khoá ngoại seats.hold_id có cái để trỏ vào
-        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HOLD_TTL));
+        return create(request, null);
+    }
+
+    @Transactional
+    public HoldResponse create(CreateHoldRequest request, String idempotencyKey) {
+        // 1. Trùng idempotencyKey thì UNIQUE chặn ngay tại đây
+        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HOLD_TTL, idempotencyKey));
 
         // 2. Giữ ghế bằng MỘT câu UPDATE có điều kiện
         int held = seatRepository.holdIfAvailable(request.eventId(), request.seatIds(), hold.getId());
