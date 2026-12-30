@@ -26,7 +26,9 @@ public class HoldController {
 
     @PostMapping("/standing")
     @ResponseStatus(HttpStatus.CREATED)
-    public StandingHoldResponse createStanding(@Valid @RequestBody CreateStandingHoldRequest request) {
-        return holdService.createStanding(request);
+    public StandingHoldResponse createStanding(@Valid @RequestBody CreateStandingHoldRequest request ,
+                                                  @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey
+    ) {
+        return holdService.createStanding(request, idempotencyKey);
     }
 }

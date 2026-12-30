@@ -19,12 +19,15 @@ public class IdempotentHoldService {
     private final HoldService holdService;
     private final HoldRepository holdRepository;
     private final SeatRepository seatRepository;
+    private final HoldStandingItemRepository standingItemRepository;      // thêm
 
     public IdempotentHoldService(HoldService holdService, HoldRepository holdRepository,
-                                 SeatRepository seatRepository) {
+                                 SeatRepository seatRepository,
+                                 HoldStandingItemRepository standingItemRepository) {   // thêm
         this.holdService = holdService;
         this.holdRepository = holdRepository;
         this.seatRepository = seatRepository;
+        this.standingItemRepository = standingItemRepository;             // thêm
     }
 
     public HoldResponse create(CreateHoldRequest request, String key) {
@@ -56,4 +59,44 @@ public class IdempotentHoldService {
             return HoldResponse.from(hold, seats);
         });
     }
+
+    private Optional<StandingHoldResponse> findPreviousStanding(CreateStandingHoldRequest request, String key) {
+        return holdRepository.findByIdempotencyKey(key).map(hold -> {
+            if (hold.getStatus() != HoldStatus.ACTIVE) {
+                throw new BusinessRuleException("Lượt giữ này đã kết thúc, vui lòng đặt lại");
+            }
+            List<HoldStandingItem> items = standingItemRepository.findByHoldId(hold.getId());
+            boolean sameRequest = items.size() == 1
+                    && hold.getEventId().equals(request.eventId())
+                    && items.get(0).getSectionId().equals(request.sectionId())
+                    && items.get(0).getQuantity() == request.quantity();
+            if (!sameRequest) {
+                throw new BusinessRuleException("Idempotency-Key này đã dùng cho một yêu cầu khác");
+            }
+            return new StandingHoldResponse(hold.getId(), hold.getEventId(), request.sectionId(),
+                    request.quantity(), hold.getExpiresAt());
+        });
+    }
+
+    public StandingHoldResponse createStanding(CreateStandingHoldRequest request, String key) {
+        // 1. Không gửi key: làm như bình thường
+        if (key == null) {
+            return holdService.createStanding(request);
+        }
+
+        // 2. Đã từng xử lý key này: trả lại kết quả cũ
+        Optional<StandingHoldResponse> previous = findPreviousStanding(request, key);
+        if (previous.isPresent()) {
+            return previous.get();
+        }
+
+        // 3. Chưa có: giữ vé, lưu kèm key
+        try {
+            return holdService.createStanding(request, key);
+        } catch (DataIntegrityViolationException e) {
+            // 4. Request song song cùng key đã thắng: lấy kết quả của nó
+            return findPreviousStanding(request, key).orElseThrow(() -> e);
+        }
+    }
+
 }

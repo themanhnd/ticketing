@@ -22,12 +22,12 @@ public class StandingHoldWriter {
     }
 
     @Transactional
-    public StandingHoldResponse write(CreateStandingHoldRequest request) {
+    public StandingHoldResponse write(CreateStandingHoldRequest request, String idempotencyKey) {
         int updated = stockRepository.takeIfEnough(request.eventId(), request.sectionId(), request.quantity());
         if (updated == 0) {
             throw explainFailure(request);
         }
-        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HoldService.HOLD_TTL));
+        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HoldService.HOLD_TTL, idempotencyKey));
         standingItemRepository.save(new HoldStandingItem(hold.getId(), request.sectionId(), request.quantity()));
         return new StandingHoldResponse(hold.getId(), request.eventId(), request.sectionId(),
                 request.quantity(), hold.getExpiresAt());

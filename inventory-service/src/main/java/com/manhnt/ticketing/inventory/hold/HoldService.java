@@ -28,6 +28,10 @@ public class HoldService {
         this.standingWriter = standingWriter;
     }
 
+    public StandingHoldResponse createStanding(CreateStandingHoldRequest request) {
+        return createStanding(request, null);
+    }
+
     @Transactional
     public HoldResponse create(CreateHoldRequest request) {
         return create(request, null);
@@ -68,13 +72,13 @@ public class HoldService {
     }
 
     // KHÔNG @Transactional: có lời gọi Redis
-    public StandingHoldResponse createStanding(CreateStandingHoldRequest request) {
+    public StandingHoldResponse createStanding(CreateStandingHoldRequest request,String key) {
         StandingStockGate.Result gateResult = gate.tryTake(request.sectionId(), request.quantity());
         if (gateResult == StandingStockGate.Result.SOLD_OUT) {
             throw new BusinessRuleException("Khu " + request.sectionId() + " không còn đủ vé đứng");
         }
         try {
-            return standingWriter.write(request);
+            return standingWriter.write(request,key);
         } catch (RuntimeException e) {
             if (gateResult == StandingStockGate.Result.TAKEN) {
                 gate.giveBack(request.sectionId(), request.quantity());   // bù trừ
