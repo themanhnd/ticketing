@@ -16,6 +16,21 @@ services:
       retries: 15
     labels:
       org.springframework.boot.ignore: true
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy noeviction
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    labels:
+      org.springframework.boot.ignore: true
 
 volumes:
   postgres-data:
+  redis-data:

@@ -20,6 +20,13 @@ spring:
     url: jdbc:postgresql://localhost:5432/inventory_db
     username: ${DB_USERNAME:inventory_svc}
     password: ${DB_PASSWORD:inventory_svc}
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 500ms        # Redis phải trả lời rất nhanh, không chờ lâu
+      repositories:
+        enabled: false      # chỉ dùng StringRedisTemplate
 
 springdoc:
   swagger-ui:
