@@ -10,11 +10,9 @@ import jakarta.validation.Valid;
 public class HoldController {
 
     private final IdempotentHoldService idempotentHoldService;
-    private final HoldService holdService;
 
-    public HoldController(IdempotentHoldService idempotentHoldService, HoldService holdService) {
+    public HoldController(IdempotentHoldService idempotentHoldService) {
         this.idempotentHoldService = idempotentHoldService;
-        this.holdService = holdService;
     }
 
     @PostMapping
@@ -26,9 +24,8 @@ public class HoldController {
 
     @PostMapping("/standing")
     @ResponseStatus(HttpStatus.CREATED)
-    public StandingHoldResponse createStanding(@Valid @RequestBody CreateStandingHoldRequest request ,
-                                                  @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey
-    ) {
-        return holdService.createStanding(request, idempotencyKey);
+    public StandingHoldResponse createStanding(@Valid @RequestBody CreateStandingHoldRequest request,
+                                               @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+        return idempotentHoldService.createStanding(request, idempotencyKey);
     }
 }

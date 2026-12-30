@@ -93,8 +93,8 @@ public class IdempotentHoldService {
         // 3. Chưa có: giữ vé, lưu kèm key
         try {
             return holdService.createStanding(request, key);
-        } catch (DataIntegrityViolationException e) {
-            // 4. Request song song cùng key đã thắng: lấy kết quả của nó
+        } catch (DataIntegrityViolationException | BusinessRuleException e) {
+            // Thua request song song cùng key, hoặc chính nó vừa lấy hết vé
             return findPreviousStanding(request, key).orElseThrow(() -> e);
         }
     }
