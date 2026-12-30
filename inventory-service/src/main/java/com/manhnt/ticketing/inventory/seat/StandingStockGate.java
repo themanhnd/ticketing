@@ -62,4 +62,19 @@ public class StandingStockGate {
     private static String key(Long sectionId) {
         return "stock:standing:" + sectionId;
     }
+
+    // null = chưa nạp, hoặc Redis không trả lời
+    public Integer current(Long sectionId) {
+        try {
+            String value = redis.opsForValue().get(key(sectionId));
+            return value == null ? null : Integer.valueOf(value);
+        } catch (DataAccessException e) {
+            return null;
+        }
+    }
+
+    // Cộng phần chênh lệch (có thể âm), KHÔNG ghi đè
+    public void adjust(Long sectionId, int delta) {
+        giveBack(sectionId, delta);
+    }
 }
