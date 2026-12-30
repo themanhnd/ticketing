@@ -3,15 +3,12 @@ package com.manhnt.ticketing.inventory.hold;
 import java.time.Duration;
 import java.util.List;
 
-import com.manhnt.ticketing.inventory.seat.SectionStock;
-import com.manhnt.ticketing.inventory.seat.SectionStockRepository;
+import com.manhnt.ticketing.inventory.seat.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.manhnt.ticketing.inventory.common.BusinessRuleException;
 import com.manhnt.ticketing.inventory.common.ResourceNotFoundException;
-import com.manhnt.ticketing.inventory.seat.Seat;
-import com.manhnt.ticketing.inventory.seat.SeatRepository;
 
 @Service
 public class HoldService {
@@ -20,16 +17,15 @@ public class HoldService {
 
     private final HoldRepository holdRepository;
     private final SeatRepository seatRepository;
-    private final SectionStockRepository stockRepository;               // thêm
-    private final HoldStandingItemRepository standingItemRepository;    // thêm
+    private final StandingStockGate gate;
+    private final StandingHoldWriter standingWriter;
 
     public HoldService(HoldRepository holdRepository, SeatRepository seatRepository,
-                       SectionStockRepository stockRepository,
-                       HoldStandingItemRepository standingItemRepository) {
+                       StandingStockGate gate, StandingHoldWriter standingWriter) {
         this.holdRepository = holdRepository;
         this.seatRepository = seatRepository;
-        this.stockRepository = stockRepository;
-        this.standingItemRepository = standingItemRepository;
+        this.gate = gate;
+        this.standingWriter = standingWriter;
     }
 
     @Transactional
@@ -66,27 +62,19 @@ public class HoldService {
         return new BusinessRuleException("Không giữ được ghế");
     }
 
-    @Transactional
+    // KHÔNG @Transactional: có lời gọi Redis
     public StandingHoldResponse createStanding(CreateStandingHoldRequest request) {
-        // 1. Trừ vé bằng MỘT câu UPDATE có điều kiện
-        int updated = stockRepository.takeIfEnough(request.eventId(), request.sectionId(), request.quantity());
-        if (updated == 0) {
-            throw explainStandingFailure(request);
+        StandingStockGate.Result gateResult = gate.tryTake(request.sectionId(), request.quantity());
+        if (gateResult == StandingStockGate.Result.SOLD_OUT) {
+            throw new BusinessRuleException("Khu " + request.sectionId() + " không còn đủ vé đứng");
         }
-
-        // 2. Ghi lại lượt giữ (cùng transaction: lỗi ở đây thì lượt trừ vé ở bước 1 cũng bị huỷ)
-        Hold hold = holdRepository.saveAndFlush(new Hold(request.eventId(), HOLD_TTL));
-        standingItemRepository.save(new HoldStandingItem(hold.getId(), request.sectionId(), request.quantity()));
-        return new StandingHoldResponse(hold.getId(), request.eventId(), request.sectionId(),
-                request.quantity(), hold.getExpiresAt());
-    }
-
-    // Chỉ chạy khi đã thất bại: tìm lý do cụ thể để báo cho khách
-    private RuntimeException explainStandingFailure(CreateStandingHoldRequest request) {
-        return stockRepository.findById(request.sectionId())
-                .<RuntimeException>map(stock -> !stock.getEventId().equals(request.eventId())
-                        ? new BusinessRuleException("Khu " + request.sectionId() + " không thuộc sự kiện " + request.eventId())
-                        : new BusinessRuleException("Khu " + request.sectionId() + " chỉ còn " + stock.getRemaining() + " vé đứng"))
-                .orElseGet(() -> new ResourceNotFoundException("Không có khu vé đứng " + request.sectionId()));
+        try {
+            return standingWriter.write(request);
+        } catch (RuntimeException e) {
+            if (gateResult == StandingStockGate.Result.TAKEN) {
+                gate.giveBack(request.sectionId(), request.quantity());   // bù trừ
+            }
+            throw e;
+        }
     }
 }

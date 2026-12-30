@@ -2,7 +2,10 @@ package com.manhnt.ticketing.inventory.seat;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -11,7 +14,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class StandingStockGate {
 
-    public enum Result { TAKEN, SOLD_OUT, NOT_LOADED }
+    public enum Result { TAKEN, SOLD_OUT, NOT_LOADED, UNAVAILABLE }
+
+    private static final Logger log = LoggerFactory.getLogger(StandingStockGate.class);
 
     private static final RedisScript<Long> TAKE =
             RedisScript.of(new ClassPathResource("lua/take_standing.lua"), Long.class);
@@ -24,22 +29,34 @@ public class StandingStockGate {
         this.redis = redis;
     }
 
-    // Nạp tồn kho. Đã có key thì giữ nguyên, không ghi đè số đang bán
     public void load(Long sectionId, int remaining) {
-        redis.opsForValue().setIfAbsent(key(sectionId), String.valueOf(remaining));
+        try {
+            redis.opsForValue().setIfAbsent(key(sectionId), String.valueOf(remaining));
+        } catch (DataAccessException e) {
+            log.warn("Không nạp được tồn kho khu {} lên Redis: {}", sectionId, e.getMessage());
+        }
     }
 
     public Result tryTake(Long sectionId, int quantity) {
-        Long result = redis.execute(TAKE, List.of(key(sectionId)), String.valueOf(quantity));
-        return switch (result.intValue()) {
-            case 1 -> Result.TAKEN;
-            case 0 -> Result.SOLD_OUT;
-            default -> Result.NOT_LOADED;
-        };
+        try {
+            Long result = redis.execute(TAKE, List.of(key(sectionId)), String.valueOf(quantity));
+            return switch (result.intValue()) {
+                case 1 -> Result.TAKEN;
+                case 0 -> Result.SOLD_OUT;
+                default -> Result.NOT_LOADED;
+            };
+        } catch (DataAccessException e) {
+            log.warn("Redis không trả lời, chuyển thẳng xuống PostgreSQL: {}", e.getMessage());
+            return Result.UNAVAILABLE;
+        }
     }
 
     public void giveBack(Long sectionId, int quantity) {
-        redis.execute(GIVE_BACK, List.of(key(sectionId)), String.valueOf(quantity));
+        try {
+            redis.execute(GIVE_BACK, List.of(key(sectionId)), String.valueOf(quantity));
+        } catch (DataAccessException e) {
+            log.warn("Không trả được {} vé khu {} về Redis: {}", quantity, sectionId, e.getMessage());
+        }
     }
 
     private static String key(Long sectionId) {
